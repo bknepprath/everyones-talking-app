@@ -1,0 +1,31 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    match /users/{uid} {
+      allow read: if isSignedIn() && request.auth.uid == uid;
+      // Allow users to manage profile fields only.
+      // Coins, subscription, and stats are server-managed (Cloud Functions).
+      allow create: if isSignedIn() && request.auth.uid == uid;
+      allow update: if isSignedIn()
+        && request.auth.uid == uid
+        && request.resource.data.coins == resource.data.coins
+        && request.resource.data.isSubscriber == resource.data.isSubscriber
+        && request.resource.data.stats == resource.data.stats;
+    }
+
+    match /global_chat/{msgId} {
+      // Read-only for everyone (free):
+      allow read: if true;
+
+      // Chat writes are server-authoritative (Cloud Functions).
+      allow create, update: if false;
+
+      allow delete: if false;
+    }
+  }
+}
+
